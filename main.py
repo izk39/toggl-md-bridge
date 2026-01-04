@@ -5,20 +5,21 @@ from time import process_time
 
 import pandas as pd
 
-from tests import data
-from toggl_import import import_tasks, today, tomorrow, yesterday
+from toggl_import import import_tasks, today, tomorrow, yesterday, import_projects
 
 
-def project_id_set(id):
-    # Returns the corresponding project name for the given id
-    with open("projectid_name.json", "r") as f:
-        ids = json.load(f)
+def process_projects():
+    projects=pd.DataFrame(pd.read_json("project_ids.json"))
+    to_keep= ["id","name","active"]
+    projects= projects[to_keep]
+    mapping = projects.set_index("id")["name"].to_dict()
+    with open("pid.json", "w", encoding="utf-8") as f:
+        json.dump(mapping, f, ensure_ascii=False, indent=2)
+    print("pid_map successfully written.")
 
-    pass
 
-
-def process_time_entries(dt=None):
-    day = today
+def process_time_entries(dt=today):
+    
     if isinstance(dt, datetime):
         print(f"processing tasks on {dt}")
         day = dt
@@ -28,19 +29,31 @@ def process_time_entries(dt=None):
             print(f"processing tasks on {dt} ")
         except:
             print("date was invalid, using today as reference point")
+            day=today
 
     time_entries = pd.DataFrame(pd.read_json("time_entries.json"))
     to_keep = ["description", "start", "duration", "project_id"]
     time_entries = time_entries[to_keep]
     time_entries["project_id"] = time_entries["project_id"].astype("Int64").astype(str)
-    time_entries["start"] = pd.to_datetime(time_entries["start"]).dt.date
+    time_entries["start"] = pd.to_datetime(time_entries["start"],utc=True)
+    time_entries["start"] = time_entries["start"].dt.tz_convert("America/Mexico_City")
+    time_entries["start"] = time_entries["start"].dt.date
     time_entries["duration"] = time_entries["duration"].floordiv(60)
     entries = time_entries[time_entries["start"] == day]
-    print(entries, entries.dtypes)
+    with open("pid.json","r") as f:
+        pid = json.load(f)
+    project = []
+    for i in entries["project_id"]:
+        try:
+            project.append(pid[i])
+        except KeyError:
+            project.append("No Project")
+    entries["project_id"]=project
+    return entries
 
 
-test = process_time_entries("2025-10-30")
-with open("projectid_name.json", "r") as f:
-    ids = json.load(f)
-print(ids)
+test = process_time_entries("2025-12-31")
 print(test)
+
+
+
