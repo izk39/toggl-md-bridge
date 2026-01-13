@@ -21,19 +21,7 @@ def process_projects():
     print("pid_map successfully written.")
 
 
-def process_time_entries(dt=today):
-    #prepares raw json data from toggl api to be worked with
-    if isinstance(dt, datetime):
-        print(f"processing tasks on {dt}")
-        day = dt
-    elif isinstance(dt, str):
-        try:
-            day = date.fromisoformat(dt)
-            print(f"processing tasks on {dt} ")
-        except:
-            print("date was invalid, using today as reference point")
-            day=today
-
+def time_entry_tabler():
     time_entries = pd.DataFrame(pd.read_json("time_entries.json"))
     to_keep = ["description", "start", "duration", "project_id"]
     time_entries = time_entries[to_keep]
@@ -42,16 +30,31 @@ def process_time_entries(dt=today):
     time_entries["start"] = time_entries["start"].dt.tz_convert("America/Mexico_City")
     time_entries["start"] = time_entries["start"].dt.date
     time_entries["duration"] = time_entries["duration"].floordiv(60)
-    entries = time_entries[time_entries["start"] == day]
     with open("pid.json","r") as f:
         pid = json.load(f)
-    project = []
-    for i in entries["project_id"]:
-        try:
-            project.append(pid[i])
-        except KeyError:
-            project.append("No Project")
-    entries["project_id"]=project
-    grouped = entries.groupby('project_id')['duration'].sum().to_dict()
-    return grouped 
+        project = []
+        for i in time_entries["project_id"]:
+            try:
+                project.append(pid[i])
+            except KeyError:
+                project.append("No Project")
+        time_entries["project_id"]=project
+
+    def process_time_entries(dt):
+        #prepares raw json data from toggl api to be worked with
+        if isinstance(dt, datetime):
+            print(f"processing tasks on {dt}")
+            day = dt
+        elif isinstance(dt, str):
+            try:
+                day = date.fromisoformat(dt)
+                print(f"processing tasks on {dt} ")
+            except:
+                raise ValueError("date was invalid, use YYYY-MM-DD format")
+        group = time_entries[time_entries["start"] == day].groupby('project_id')['duration'].sum().to_dict()
+        print (group)
+        return group
+
+
+    return process_time_entries  
 

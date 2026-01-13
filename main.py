@@ -1,30 +1,31 @@
 import json
 import string
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from time import process_time
 from pathlib import Path 
 
 import yaml
 import pandas as pd
-from raw_processing import process_projects, process_time_entries
+from raw_processing import process_projects, time_entry_tabler
 from toggl_import import import_tasks, today, tomorrow, yesterday, import_projects, PATH 
 
 
 #import_projects()
+#process_projects()
+
 #import_tasks()
-process_projects()
 
 root = Path(PATH)
 target = "2026-01-08"
 
-file = next(root.rglob(f"{target}.md"), None)
-if file is None: 
-    raise f"File for {target} not found"
+entry = time_entry_tabler()
 
-project_time = process_time_entries(target)
-print(project_time)
+def appender(target):
+    file = next(root.rglob(f"{target}.md"), None)
+    project_time = entry(target)
+    if file is None: 
+        raise FileNotFoundError (f"File for {target} not found")
 
-def appender():
     print(f"adding time spent per project on {target}")
     content = file.read_text(encoding="utf-8")
     if not content.startswith("---"):
@@ -42,6 +43,31 @@ def appender():
     file.write_text(f"---\n{new_frontmatter}---\n{body}", encoding="utf-8")
     print(f"Time added successfully on {file}")
 
-appender()
+def range_append(start_date, end_date):
+    #given 2 dates with appropriate format it creates a list of all dates within and calls appender() on each of them.
+    try:
+        start = datetime.strptime(start_date, "%Y-%m-%d").date()
+        end = datetime.strptime(end_date, "%Y-%m-%d").date()
+    except ValueError:
+        raise ValueError("The Date Format must be YYYY-MM-DD")
+    if start > end: 
+        raise ValueEror("Invalid range")
+    date_range = [(start + timedelta(days=i)).strftime("%Y-%m-%d") for i in range((end-start).days+1)]
+    print(f"Executing range append on all days between {start_date} and {end_date}")
+    for date in date_range:
+        try:
+            appender(date)
+        except FileNotFoundError:
+            print(f"There's no file for {date}")
+            continue 
+        except ValueError:
+            print(f"the file for {date} doesn't contain frontmatter or is not being properly detected")
+            continue
+
+
+
+
+range_append('2026-01-01','2026-01-14')
+
 
 
