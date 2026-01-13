@@ -8,6 +8,7 @@ import requests
 load_dotenv()
 API_TOKEN = os.getenv("TOGGL_API_TOKEN")
 WORKSPACE_ID = os.getenv("WORKSPACE_ID")
+PATH = os.getenv("FILES_PATH")
 
 today = date.today().strftime("%Y-%m-%d")
 yesterday = (date.today() - timedelta(days=1)).strftime("%Y-%m-%d")

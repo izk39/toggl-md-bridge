@@ -2,58 +2,46 @@ import json
 import string
 from datetime import date, datetime
 from time import process_time
+from pathlib import Path 
 
+import yaml
 import pandas as pd
-
-from toggl_import import import_tasks, today, tomorrow, yesterday, import_projects
-
-
-def process_projects():
-    projects=pd.DataFrame(pd.read_json("project_ids.json"))
-    to_keep= ["id","name","active"]
-    projects= projects[to_keep]
-    mapping = projects.set_index("id")["name"].to_dict()
-    with open("pid.json", "w", encoding="utf-8") as f:
-        json.dump(mapping, f, ensure_ascii=False, indent=2)
-    print("pid_map successfully written.")
+from raw_processing import process_projects, process_time_entries
+from toggl_import import import_tasks, today, tomorrow, yesterday, import_projects, PATH 
 
 
-def process_time_entries(dt=today):
-    
-    if isinstance(dt, datetime):
-        print(f"processing tasks on {dt}")
-        day = dt
-    elif isinstance(dt, str):
-        try:
-            day = date.fromisoformat(dt)
-            print(f"processing tasks on {dt} ")
-        except:
-            print("date was invalid, using today as reference point")
-            day=today
+#import_projects()
+#import_tasks()
+process_projects()
 
-    time_entries = pd.DataFrame(pd.read_json("time_entries.json"))
-    to_keep = ["description", "start", "duration", "project_id"]
-    time_entries = time_entries[to_keep]
-    time_entries["project_id"] = time_entries["project_id"].astype("Int64").astype(str)
-    time_entries["start"] = pd.to_datetime(time_entries["start"],utc=True)
-    time_entries["start"] = time_entries["start"].dt.tz_convert("America/Mexico_City")
-    time_entries["start"] = time_entries["start"].dt.date
-    time_entries["duration"] = time_entries["duration"].floordiv(60)
-    entries = time_entries[time_entries["start"] == day]
-    with open("pid.json","r") as f:
-        pid = json.load(f)
-    project = []
-    for i in entries["project_id"]:
-        try:
-            project.append(pid[i])
-        except KeyError:
-            project.append("No Project")
-    entries["project_id"]=project
-    return entries
+root = Path(PATH)
+target = "2026-01-08"
 
+file = next(root.rglob(f"{target}.md"), None)
+if file is None: 
+    raise f"File for {target} not found"
 
-test = process_time_entries("2025-12-31")
-print(test)
+project_time = process_time_entries(target)
+print(project_time)
 
+def appender():
+    print(f"adding time spent per project on {target}")
+    content = file.read_text(encoding="utf-8")
+    if not content.startswith("---"):
+        raise ValueError("No Frontmatter detected!")
+    _, frontmatter, body = content.split("---",2)
+    yml = yaml.safe_load(frontmatter) or {}
+    for key in yml:
+        if key in project_time:
+            yml[key] = project_time[key]
+    new_frontmatter = yaml.safe_dump(
+        yml,
+        allow_unicode=True,
+        sort_keys=False
+    )
+    file.write_text(f"---\n{new_frontmatter}---\n{body}", encoding="utf-8")
+    print(f"Time added successfully on {file}")
+
+appender()
 
 
