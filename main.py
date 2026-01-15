@@ -3,6 +3,7 @@ import string
 from datetime import date, datetime, timedelta
 from time import process_time
 from pathlib import Path 
+import sys
 
 import yaml
 import pandas as pd
@@ -10,13 +11,13 @@ from raw_processing import process_projects, time_entry_tabler
 from toggl_import import import_tasks, today, tomorrow, yesterday, import_projects, PATH 
 
 
-#import_projects()
-#process_projects()
+import_projects()
+process_projects()
 
-#import_tasks()
-
+import_tasks()
+dates = sys.argv 
 root = Path(PATH)
-target = "2026-01-08"
+target = sys.argv[1]
 
 entry = time_entry_tabler()
 
@@ -67,7 +68,7 @@ def range_append(start_date, end_date):
 
 
 
-range_append('2026-01-01','2026-01-14')
+range_append(sys.argv[1],sys.argv[2])
 
 
 
